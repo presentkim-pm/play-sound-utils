@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.1.0 (2026-12-01)
+
+### ✨ Features
+- `FeedbackSounds`: named presets for consistent UI feedback (`success()`, `error()`, `toggleOn()`, `toggleOff()`,
+  `open()`, `close()`, `confirm()`, `warn()`, `dispose()`). Each returns a new `PlaySound`, so callers can chain
+  `setVolume()` or `setPitch()`.
+
+### 📝 Documentation
+- Document `FeedbackSounds` in the README.
+
 ## 4.0.0 (2026-11-27)
 
 The Poggit virion version for the original [pmmp/PocketMine-MP](https://github.com/pmmp/PocketMine-MP) 5.x is kept on the
