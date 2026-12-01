@@ -49,7 +49,7 @@ the packet changes:
 
 | You are building...                           | Use                                                  |
 |-----------------------------------------------|------------------------------------------------------|
-| Feedback sounds (level up, error, click)      | `PlaySound::sendTo()`                                |
+| Feedback sounds (success, error, toggle)      | `FeedbackSounds::success()->send($player)`           |
 | Minigame events for everyone in an arena      | `PlaySound::broadcastTo()`                           |
 | Sounds at a block or entity position          | `World::addSound()` with a `PlaySound`               |
 | Looping ambience or music                     | `loopCount` and `playbackPositionSeconds`            |
@@ -129,6 +129,29 @@ function sendCustomSound(World $world, Vector3 $vec) : void{
 </details>
 
 <details>
+<summary><b>Consistent feedback with <code>FeedbackSounds</code></b></summary>
+
+```php
+use kim\present\utils\playsound\FeedbackSounds;
+
+FeedbackSounds::success()->send($player);
+FeedbackSounds::error()->send($player);
+FeedbackSounds::toggleOn()->setVolume(0.4)->send($player); // every method returns a new PlaySound
+```
+
+| Method                       | Use for                          | Sound                      |
+|------------------------------|----------------------------------|----------------------------|
+| `success()`                  | an action succeeded              | `random.orb`               |
+| `error()`                    | denied or failed                 | `block.false_permissions`  |
+| `toggleOn()` / `toggleOff()` | a setting changed (high / low)   | `random.click`             |
+| `open()` / `close()`         | a menu or container              | `ui.drawer_open` / `ui.drawer_close` |
+| `confirm()`                  | placed or saved                  | `vault.place`              |
+| `warn()`                     | needs attention, not an error    | `note.bell` (low pitch)    |
+| `dispose()`                  | an item destroyed or discarded   | `random.fizz`              |
+
+</details>
+
+<details>
 <summary><b>Build the packet yourself</b></summary>
 
 ```php
@@ -193,6 +216,11 @@ Category traits are generated under `kim\present\utils\playsound\defaults`
 | `static createPacket(Vector3 $vec, string $soundName, float $volume = 1.0, float $pitch = 1.0, ?int $serverSoundHandle = null, int $loopCount = 0, bool $bypassListenerRangeCheck = false, ?float $playbackPositionSeconds = null) : PlaySoundPacket` | Build the packet only |
 
 All setters return `$this`.
+
+### `FeedbackSounds`
+
+Static presets that each return a new `PlaySound` at a modest volume: `success()`, `error()`, `toggleOn()`,
+`toggleOff()`, `open()`, `close()`, `confirm()`, `warn()` and `dispose()`.
 
 ### `VanillaPlaySounds`
 
