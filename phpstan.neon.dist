@@ -1,0 +1,17 @@
+includes:
+  - vendor/phpstan/phpstan-phpunit/extension.neon
+  - vendor/phpstan/phpstan-phpunit/rules.neon
+  - vendor/phpstan/phpstan-strict-rules/rules.neon
+
+parameters:
+  level: 9
+  paths:
+    - src
+    - tests
+  excludePaths:
+    analyse:
+      # Generated sound lists
+      - src/kim/present/utils/playsound/defaults
+  scanFiles:
+    - tools/PruneVanillaPlaySounds.php
+  treatPhpDocTypesAsCertain: false
