@@ -27,6 +27,7 @@ declare(strict_types=1);
 namespace kim\present\utils\playsound;
 
 use pocketmine\player\Player;
+use pocketmine\plugin\PluginBase;
 
 /**
  * Per-player feedback sound settings: on/off and volume.
@@ -73,5 +74,21 @@ final class FeedbackPreferences{
         $record = FeedbackStorage::get($player->getName());
         $record["volume"] = $volume;
         FeedbackStorage::put($player->getName(), $record);
+    }
+
+    /**
+     * Registers `/feedbacksound [on|off|volume <0~1>]` so players can change their own settings.
+     *
+     * Does nothing if the server already has a command with that name, so every plugin that uses
+     * {@link FeedbackSounds} can call this from `onEnable()` and only the first one registers it.
+     * The permission {@link PERMISSION} is registered in code and granted to everyone by default.
+     */
+    public static function registerCommand(PluginBase $plugin) : void{
+        $commandMap = $plugin->getServer()->getCommandMap();
+        if($commandMap->getCommand(self::COMMAND_NAME) !== null){
+            return;
+        }
+
+        $commandMap->register($plugin->getName(), new FeedbackSoundCommand());
     }
 }
