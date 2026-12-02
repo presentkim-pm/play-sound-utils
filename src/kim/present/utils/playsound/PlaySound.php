@@ -38,6 +38,8 @@ use function array_values;
 
 final class PlaySound implements Sound{
 
+    private bool $respectFeedbackPreferences = false;
+
     /**
      * @param string     $soundName                The name of the sound to play
      * @param float      $volume                   The volume of the sound, based on 1.0
@@ -120,6 +122,20 @@ final class PlaySound implements Sound{
         return $this;
     }
 
+    /**
+     * Makes {@link send()} follow each recipient's {@link FeedbackPreferences}: players who turned feedback sounds
+     * off are skipped, and the volume is multiplied by their volume setting. {@link FeedbackSounds} presets
+     * do this already. It does not affect `encode()`, so `World::addSound()` is not filtered.
+     */
+    public function setRespectFeedbackPreferences(bool $respect = true) : self{
+        $this->respectFeedbackPreferences = $respect;
+        return $this;
+    }
+
+    public function isRespectFeedbackPreferences() : bool{
+        return $this->respectFeedbackPreferences;
+    }
+
     /** @return ClientboundPacket[] */
     public function encode(Vector3 $pos) : array{
         return [
@@ -138,6 +154,7 @@ final class PlaySound implements Sound{
 
     /**
      * Players that are no longer connected are skipped.
+     * With {@link setRespectFeedbackPreferences()}, so are players who turned feedback sounds off.
      *
      * @param Player|Player[] $recipients The player to send the sound to
      * @param Vector3|null    $vec        The position to play the sound, or null to play at the player's position
@@ -148,6 +165,19 @@ final class PlaySound implements Sound{
         }
         $recipients = array_values(array_filter($recipients, static fn(Player $player) : bool => $player->isConnected()));
         if($recipients === []){
+            return;
+        }
+
+        if($this->respectFeedbackPreferences){
+            foreach($recipients as $recipient){
+                if(!FeedbackPreferences::isEnabled($recipient)){
+                    continue;
+                }
+                $scaled = clone $this;
+                $scaled->respectFeedbackPreferences = false;
+                $scaled->volume *= FeedbackPreferences::getVolume($recipient);
+                $scaled->send($recipient, $vec);
+            }
             return;
         }
 
