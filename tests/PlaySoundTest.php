@@ -11,6 +11,7 @@ use pocketmine\math\Vector3;
 use pocketmine\network\mcpe\NetworkSession;
 use pocketmine\network\mcpe\PacketBroadcaster;
 use pocketmine\network\mcpe\protocol\PlaySoundPacket;
+use pocketmine\player\Player;
 use pocketmine\timings\Timings;
 use pocketmine\world\Position;
 
@@ -109,10 +110,11 @@ final class PlaySoundTest extends TestCase{
         (new PlaySound('random.pop', 0.5))->send($player);
 
         self::assertCount(1, $received);
-        self::assertSame(4.0, $received[0]->x);
-        self::assertSame(5.0, $received[0]->y);
-        self::assertSame(6.0, $received[0]->z);
-        self::assertSame(0.5, $received[0]->volume);
+        $packet = self::firstPacket($received);
+        self::assertSame(4.0, $packet->x);
+        self::assertSame(5.0, $packet->y);
+        self::assertSame(6.0, $packet->z);
+        self::assertSame(0.5, $packet->volume);
     }
 
     public function testSendSkipsDisconnectedPlayers() : void{
@@ -135,10 +137,10 @@ final class PlaySoundTest extends TestCase{
                 && $packets[0]->x === 10.0 && $packets[0]->soundName === 'random.pop')
         );
 
-        $session = $this->createStub(NetworkSession::class);
+        $session = self::createStub(NetworkSession::class);
         $session->method('getBroadcaster')->willReturn($broadcaster);
-        $online = new FakePlayer($session, new Position(0, 0, 0, null));
-        $offline = new FakePlayer($session, new Position(0, 0, 0, null), false);
+        $online = FakePlayer::create($session, new Position(0, 0, 0, null));
+        $offline = FakePlayer::create($session, new Position(0, 0, 0, null), false);
 
         (new PlaySound('random.pop'))->send([$online, $offline], new Vector3(10, 20, 30));
     }
@@ -158,11 +160,16 @@ final class PlaySoundTest extends TestCase{
         PlaySound::broadcastTo([$a, $b, $offline], 'random.click');
 
         self::assertSame(['random.pop', 'random.click'], array_map(static fn(PlaySoundPacket $p) => $p->soundName, $aReceived->getArrayCopy()));
-        self::assertSame(0.5, $aReceived[0]->volume);
-        self::assertSame(2.0, $aReceived[0]->pitch);
+        self::assertSame(0.5, self::firstPacket($aReceived)->volume);
+        self::assertSame(2.0, self::firstPacket($aReceived)->pitch);
         self::assertSame(['random.click'], array_map(static fn(PlaySoundPacket $p) => $p->soundName, $bReceived->getArrayCopy()));
-        self::assertSame(4.0, $bReceived[0]->x);
+        self::assertSame(4.0, self::firstPacket($bReceived)->x);
         self::assertCount(0, $offlineReceived);
+    }
+
+    /** @param \ArrayObject<int, PlaySoundPacket> $received */
+    private static function firstPacket(\ArrayObject $received) : PlaySoundPacket{
+        return $received[0] ?? throw new \LogicException("No packet was sent");
     }
 
     /**
@@ -171,13 +178,13 @@ final class PlaySoundTest extends TestCase{
     private function mockPlayer(Vector3 $position, bool $connected = true) : array{
         $received = new \ArrayObject();
 
-        $session = $this->createStub(NetworkSession::class);
+        $session = self::createStub(NetworkSession::class);
         $session->method('sendDataPacket')->willReturnCallback(static function($packet) use ($received) : bool{
             $received[] = $packet;
             return true;
         });
 
-        $player = new FakePlayer($session, new Position($position->x, $position->y, $position->z, null), $connected);
+        $player = FakePlayer::create($session, new Position($position->x, $position->y, $position->z, null), $connected);
 
         return [$player, $received];
     }

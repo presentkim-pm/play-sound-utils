@@ -177,7 +177,9 @@ sort($consts);
 echo json_encode([$methods, $consts, $c->getMethod('RANDOM_POP')->invoke(null)->getSoundName()]);
 PHP);
         $out = $this->exec([PHP_BINARY, $check, $phar, dirname(__DIR__) . '/vendor/autoload.php']);
-        [$methods, $consts, $name] = json_decode($out, true, 512, JSON_THROW_ON_ERROR);
+        $decoded = json_decode($out, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
+        [$methods, $consts, $name] = $decoded;
 
         self::assertSame(['RANDOM_POP'], $methods);
         self::assertSame(['NOTE_HARP'], $consts);

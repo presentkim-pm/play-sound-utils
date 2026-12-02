@@ -13,9 +13,20 @@ use PHPUnit\Framework\TestCase;
 final class FeedbackSoundsTest extends TestCase{
 
     public function testEveryPresetReturnsFreshModestSound() : void{
-        foreach(['success', 'error', 'toggleOn', 'toggleOff', 'open', 'close', 'confirm', 'warn', 'dispose'] as $name){
-            $first = FeedbackSounds::$name();
-            self::assertNotSame($first, FeedbackSounds::$name(), $name);
+        $presets = [
+            'success' => FeedbackSounds::success(...),
+            'error' => FeedbackSounds::error(...),
+            'toggleOn' => FeedbackSounds::toggleOn(...),
+            'toggleOff' => FeedbackSounds::toggleOff(...),
+            'open' => FeedbackSounds::open(...),
+            'close' => FeedbackSounds::close(...),
+            'confirm' => FeedbackSounds::confirm(...),
+            'warn' => FeedbackSounds::warn(...),
+            'dispose' => FeedbackSounds::dispose(...),
+        ];
+        foreach($presets as $name => $preset){
+            $first = $preset();
+            self::assertNotSame($first, $preset(), $name);
             self::assertNotSame('', $first->getSoundName(), $name);
             self::assertGreaterThanOrEqual(0.5, $first->getVolume(), $name);
             self::assertLessThanOrEqual(1.0, $first->getVolume(), $name);
