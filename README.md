@@ -43,13 +43,15 @@ the packet changes:
   playback position
 - **Safe to call** : disconnected players are skipped instead of throwing
 - **Small phars** : an optional build tool strips every sound your plugin does not use
-- **Tested** : run against the real server code on PHP 8.4 / 8.5
+- **Tested** : run against the real server code on PHP 8.4 / 8.5, and analysed with PHPStan level 9
 
 ## 🎯 Use cases
 
 | You are building...                           | Use                                                  |
 |-----------------------------------------------|------------------------------------------------------|
 | Feedback sounds (success, error, toggle)      | `FeedbackSounds::success()->send($player)`           |
+| Let players turn feedback sounds off or down  | `FeedbackPreferences::registerCommand($this)`        |
+| Show a tip only the first time                | `FirstUseHints::once($player, "myplugin.tip")`       |
 | Minigame events for everyone in an arena      | `PlaySound::broadcastTo()`                           |
 | Sounds at a block or entity position          | `World::addSound()` with a `PlaySound`               |
 | Looping ambience or music                     | `loopCount` and `playbackPositionSeconds`            |
@@ -152,6 +154,38 @@ FeedbackSounds::toggleOn()->setVolume(0.4)->send($player); // every method retur
 </details>
 
 <details>
+<summary><b>Player settings with <code>FeedbackPreferences</code> and <code>FirstUseHints</code></b></summary>
+
+`FeedbackSounds` sends nothing to a player who turned feedback sounds off, and multiplies the volume by the player's
+volume setting. Register the command once in `onEnable()` so players can change it:
+
+```php
+use kim\present\utils\playsound\FeedbackPreferences;
+use kim\present\utils\playsound\FirstUseHints;
+
+protected function onEnable() : void{
+    FeedbackPreferences::registerCommand($this); // /feedbacksound [on|off|volume <0~1>]
+}
+
+FeedbackPreferences::setEnabled($player, false);
+FeedbackPreferences::setVolume($player, 0.5);
+
+if(FirstUseHints::once($player, "myplugin.shop-tip")){ // true only the first time for this player
+    $player->sendTip("...");
+}
+```
+
+- `/feedbacksound` shows the current state, `on` / `off` toggle it (with the toggle sounds), and `volume 0.5` sets the
+  volume. Messages are in Korean when the player's language is Korean, otherwise English.
+- If the server already has a `feedbacksound` command, `registerCommand()` does nothing. Every plugin that uses
+  `FeedbackSounds` can call it, and only the first one registers it.
+- The permission `playsoundutils.command.feedbacksound` is registered in code and is `true` for everyone by default.
+- Only `FeedbackSounds` and sounds with `setRespectFeedbackPreferences()` are filtered, and only when sent with
+  `send()`. Sounds played through `World::addSound()` are not.
+
+</details>
+
+<details>
 <summary><b>Build the packet yourself</b></summary>
 
 ```php
@@ -222,12 +256,54 @@ All setters return `$this`.
 Static presets that each return a new `PlaySound` at a modest volume: `success()`, `error()`, `toggleOn()`,
 `toggleOff()`, `open()`, `close()`, `confirm()`, `warn()` and `dispose()`.
 
+`PlaySound` also has `setRespectFeedbackPreferences(bool $respect = true)` and `isRespectFeedbackPreferences()`
+(new in 4.2.0). With it on, `send()` skips players whose feedback sounds are off and scales the volume. The
+`FeedbackSounds` presets turn it on, so call `setRespectFeedbackPreferences(false)` to always play.
+
+### `FeedbackPreferences`
+
+| Member                                                  | Description                                                              |
+|---------------------------------------------------------|--------------------------------------------------------------------------|
+| `static isEnabled(Player) : bool`                       | Whether the player wants feedback sounds (default `true`)                |
+| `static setEnabled(Player, bool) : void`                | Turn feedback sounds on or off for the player                            |
+| `static getVolume(Player) : float`                      | Volume multiplier from 0.0 to 1.0 (default `1.0`)                        |
+| `static setVolume(Player, float) : void`                | Set the volume. Throws `InvalidArgumentException` outside 0.0 to 1.0     |
+| `static registerCommand(PluginBase) : void`             | Register `/feedbacksound`, or do nothing if that command already exists  |
+
+The setters throw `RuntimeException` if the settings file cannot be written.
+
+### `FirstUseHints`
+
+`FirstUseHints::once(Player $player, string $key) : bool` records that the player has seen the hint and returns
+`true` the first time, `false` afterwards. Use `<plugin>.<id>` as the key.
+
 ### `VanillaPlaySounds`
 
 Every vanilla sound name is available twice: `VanillaPlaySounds::NAME` (string constant) and
 `VanillaPlaySounds::NAME()` (new `PlaySound`). Names are the sound name in upper case with dots replaced by `_`
 (`mob.zombie.say` becomes `MOB_ZOMBIE_SAY`); where it does not collide, a shorter alias without the first segment is
 also generated (`ZOMBIE_SAY`). The list is for Bedrock **1.26.60.5**.
+
+-----
+
+## 🗄️ Where the settings are stored
+
+Every plugin bundles this library under its own namespace (shading), so one server can run several copies of
+`FeedbackPreferences`. A static variable would be separate in each copy, so the setting must live in a place all of
+them read directly. Two places were considered:
+
+1. **Player data** (`PlayerDataSaveEvent` to write, `Server::getOfflinePlayerData()` to read). Rejected, because in
+   PocketMine 5.51 the data is written when the player quits (`Player::save()`), and `getOfflinePlayerData()` reads it from
+   disk and not from the online player. A toggle would not reach the other copies while the player is online, and the
+   save event of every copy would need the new value from somewhere, which is the shared storage we were looking for.
+2. **A shared file in the server data folder** (chosen). `presentkim_feedback.json` next to the server's other data.
+   Each copy keeps a small cache and compares the file's signature (inode, modification time, size) with a `stat()`
+   call on every read, so a change made by one copy is seen by the others on their next call. Writes go to a
+   temporary file that replaces the real one with `rename()`, so a reader never sees half a file and the inode always
+   changes. It survives a server restart, and the server runs plugins on one thread, so copies never write at the
+   same time.
+
+Records are keyed by the lowercase player name. A missing or broken file counts as "no settings".
 
 -----
 
@@ -309,6 +385,7 @@ The script downloads the latest `version.json` and `sound_definitions.json` from
 
 ```sh
 composer install --ignore-platform-req='ext-*'
+composer analyse   # PHPStan level 9 with strict rules
 composer test
 ```
 

@@ -1,5 +1,26 @@
 # Changelog
 
+## 4.2.0 (2026-12-02)
+
+### ✨ Features
+- `FeedbackPreferences`: per-player feedback sound settings (`isEnabled()`, `setEnabled()`, `getVolume()`,
+  `setVolume()`). They are stored in a file in the server data folder that every shaded copy of the library reads,
+  so a change is seen by all copies at once and survives a restart.
+- `FeedbackPreferences::registerCommand(PluginBase)` registers `/feedbacksound [on|off|volume <0~1>]`. It does nothing
+  when the server already has a command with that name. Messages are built in for Korean and English, and the
+  permission `playsoundutils.command.feedbacksound` is registered in code with a default of everyone.
+- `FeedbackSounds` presets now skip players who turned feedback sounds off and scale the volume by the player's
+  setting. The method signatures are unchanged. `PlaySound::setRespectFeedbackPreferences()` turns this on for any
+  sound, and `setRespectFeedbackPreferences(false)` turns it off for a preset.
+- `FirstUseHints::once(Player, string $key)` returns `true` the first time a player sees a hint, using the same storage.
+
+### 🧪 Development
+- PHPStan level 9 with strict rules (`composer analyse`), run in CI before the tests.
+- Tests for the preferences, the hints and the command.
+
+### 📝 Documentation
+- Document the new classes and why the settings live in a shared file.
+
 ## 4.1.0 (2026-12-01)
 
 ### ✨ Features
